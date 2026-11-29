@@ -1,0 +1,13 @@
+# Copy to .dev.vars for local runs. In production set these in Cloudflare (Pages → Settings → Variables and Secrets).
+SENTRY_DSN=
+# One-time codes: your email/SMS service endpoint (receives {to, channel, code, purpose, app}). Without it, codes are only returned on localhost or when DEMO_MODE=true.
+# OTP_WEBHOOK_URL=
+# OTP_WEBHOOK_TOKEN=
+OPERATOR_NAME=INSPIRE Academy
+CONTACT_EMAIL=
+# Set to true only after a legal adviser has reviewed /privacy and /terms
+LEGAL_REVIEWED=false
+# Local runs (localhost) get demo accounts automatically. On a live site set these two instead (or DEMO_MODE=true for a demo site):
+# ADMIN_EMAIL=you@example.com
+# ADMIN_PASSWORD=choose-a-long-password
+# OPENAI_API_KEY=
