@@ -2,7 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "webapp",
   "compatibility_date": "2026-09-17",
-  "pages_build_output_dir": "./dist",
+  "main": ".open-next/worker.js",
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {

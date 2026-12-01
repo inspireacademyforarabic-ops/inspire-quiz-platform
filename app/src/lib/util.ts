@@ -1,3 +1,5 @@
+import type { D1Database } from '../types'
+
 export function safeJson<T>(s: string | null | undefined, fallback: T): T {
   if (!s) return fallback
   try {

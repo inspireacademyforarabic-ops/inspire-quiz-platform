@@ -1,7 +1,4 @@
 import * as Sentry from '@sentry/cloudflare'
-import { HTTPException } from 'hono/http-exception'
-import type { Context, Next } from 'hono'
-import type { AppEnv } from '../types'
 
 // Keys whose values must never reach a log line (LOGS Kit, camera 5).
 const SECRET_KEY = /pass(word)?|token|secret|authorization|cookie|api[-_]?key|otp|card|cvv|aadhaar|passport|session|salt|hash/i
@@ -24,9 +21,9 @@ export function redactKeys(a: Record<string, unknown> = {}) {
   return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, SECRET_KEY.test(k) ? '[redacted]' : v]))
 }
 
-function emit(level: Level, message: string, attrs?: Attrs) {
+/** One structured JSON line (Cloudflare real-time logs) plus the same fields to Sentry Logs. */
+export function emit(level: Level, message: string, attrs?: Attrs) {
   const a = scrub(attrs)
-  // One JSON line to the console (Cloudflare real-time logs) and the same fields to Sentry Logs (kept for days).
   console[level === 'info' ? 'log' : level](JSON.stringify({ level, message, ...a, at: new Date().toISOString() }))
   try { Sentry.logger[level](message, a) } catch { /* logging must never break a request */ }
 }
@@ -37,9 +34,11 @@ export const log = {
   error: (m: string, a?: Attrs) => emit('error', m, a)
 }
 
+export type RequestLog = { requestId: string; userId?: number }
+
 /** Logger bound to the current request: every line carries requestId and (when signed in) userId. */
-export function lg(c: Context<AppEnv>) {
-  const base = (): Attrs => ({ requestId: c.get('requestId'), userId: c.get('user')?.id })
+export function lg(ctx: RequestLog) {
+  const base = (): Attrs => ({ requestId: ctx.requestId, userId: ctx.userId })
   return {
     info: (m: string, a?: Attrs) => emit('info', m, { ...base(), ...a }),
     warn: (m: string, a?: Attrs) => emit('warn', m, { ...base(), ...a }),
@@ -47,30 +46,17 @@ export function lg(c: Context<AppEnv>) {
   }
 }
 
-/** Assigns a requestId to every request and writes one access line per API call. */
-export async function requestLog(c: Context<AppEnv>, next: Next) {
-  const id = c.req.header('x-request-id') || crypto.randomUUID()
-  c.set('requestId', id)
-  c.header('x-request-id', id)
-  const t = Date.now()
-  await next()
-  const path = new URL(c.req.url).pathname
-  if (!path.startsWith('/api/')) return
-  const s = c.res.status
-  emit(s >= 500 ? 'error' : s >= 400 ? 'warn' : 'info', `${c.req.method} ${path} ${s}`, { requestId: id, userId: c.get('user')?.id, status: s, ms: Date.now() - t })
-}
-
-/** Last-resort handler: log with context, report to Sentry, and give the user a code to quote. */
-export function onError(err: Error, c: Context<AppEnv>) {
-  if (err instanceof HTTPException) return err.getResponse()
-  const id = c.get('requestId')
-  emit('error', 'unhandled error', { requestId: id, userId: c.get('user')?.id, method: c.req.method, path: new URL(c.req.url).pathname, error: err.message })
-  Sentry.withScope((scope) => {
-    scope.setTag('requestId', id)
-    const u = c.get('user')
-    if (u) scope.setUser({ id: String(u.id) })
-    Sentry.captureException(err)
-  })
-  c.header('x-request-id', id)
-  return c.json({ error: `Something went wrong on our side. If you contact us, quote this code: ${id}`, requestId: id }, 500)
+/**
+ * Options for the Cloudflare Sentry wrapper. With no SENTRY_DSN the wrapper is
+ * skipped entirely, so local runs and unconfigured deploys are unaffected.
+ */
+export function sentryOptions(dsn: string | undefined) {
+  if (!dsn) return null
+  return {
+    dsn,
+    enableLogs: true,
+    tracesSampleRate: 0.1,
+    // Camera 5: nothing secret leaves the app, even if a future log line slips.
+    beforeSendLog: (l: any) => ({ ...l, attributes: redactKeys(l.attributes) })
+  }
 }

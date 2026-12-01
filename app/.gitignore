@@ -1,5 +1,8 @@
-# prod
-dist/
+# next
+.next/
+.open-next/
+*.tsbuildinfo
+next-env.d.ts
 
 # dev
 .yarn/

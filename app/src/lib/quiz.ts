@@ -1,4 +1,4 @@
-import type { AnswerRecord, AttemptRow, OrderItem, QuestionRow, QuizRow, SectionRow, User } from '../types'
+import type { AnswerRecord, AttemptRow, D1Database, D1PreparedStatement, OrderItem, QuestionRow, QuizRow, SectionRow, User } from '../types'
 import { logActivity, normalizeShortAnswer, nowIso, safeJson, shuffle } from './util'
 
 /* ------------------------------------------------------------------ */

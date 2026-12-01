@@ -1,3 +1,4 @@
+import type { D1Database } from '../types'
 import { hashPassword, randomToken } from './auth'
 
 async function sha256Hex(s: string): Promise<string> {

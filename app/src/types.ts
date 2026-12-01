@@ -1,3 +1,28 @@
+/**
+ * Minimal D1 typings for the subset this app uses.
+ *
+ * We deliberately avoid `@cloudflare/workers-types` here: its global
+ * `Request`/`Response` declarations clash with the DOM lib that Next.js needs.
+ */
+
+export type D1Result<T = unknown> = {
+  results: T[]
+  success: boolean
+  meta: { changes: number; last_row_id: number; [key: string]: unknown }
+}
+
+export type D1PreparedStatement = {
+  bind(...values: unknown[]): D1PreparedStatement
+  first<T = unknown>(colName?: string): Promise<T | null>
+  all<T = unknown>(): Promise<D1Result<T>>
+  run(): Promise<D1Result>
+}
+
+export type D1Database = {
+  prepare(query: string): D1PreparedStatement
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>
+}
+
 export type Bindings = {
   DB: D1Database
   OPENAI_API_KEY?: string
@@ -35,13 +60,6 @@ export type User = {
   qualification?: string | null
   consent_at?: string | null
 }
-
-export type Variables = {
-  requestId: string
-  user: User
-}
-
-export type AppEnv = { Bindings: Bindings; Variables: Variables }
 
 export type QuestionType = 'mcq' | 'true_false' | 'short_answer'
 

@@ -2,23 +2,28 @@
   "name": "webapp",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "wrangler pages dev",
-    "deploy": "npm run build && wrangler pages deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv",
     "db:migrate:local": "wrangler d1 migrations apply webapp-production --local",
     "db:migrate:remote": "wrangler d1 migrations apply webapp-production --remote",
     "test:sql": "python3 scripts/check-sql.py"
   },
   "dependencies": {
-    "hono": "^4.13.8",
-    "@sentry/cloudflare": "^10.45.0"
+    "@opennextjs/cloudflare": "^1.20.19",
+    "@sentry/cloudflare": "^10.45.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@hono/vite-build": "^1.11.1",
-    "@hono/vite-dev-server": "^0.26.1",
-    "vite": "^8.1.4",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
     "wrangler": "^4.110.0"
   }
 }

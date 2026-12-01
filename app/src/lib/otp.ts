@@ -1,5 +1,5 @@
 import { randomToken } from './auth'
-import type { AppEnv } from '../types'
+import type { Bindings, D1Database } from '../types'
 
 export type Purpose = 'login' | 'reset'
 const TTL_MS = 5 * 60_000, WINDOW_MS = 15 * 60_000, COOLDOWN_MS = 30_000
@@ -57,7 +57,7 @@ export async function checkOtp(db: D1Database, userId: number, purpose: Purpose,
 }
 
 /** Sends the code through your own email/SMS service: POST {to, channel, code, purpose, app} to OTP_WEBHOOK_URL. Returns false when not configured. */
-export async function deliverOtp(env: AppEnv['Bindings'], to: string, code: string, purpose: Purpose): Promise<boolean> {
+export async function deliverOtp(env: Bindings, to: string, code: string, purpose: Purpose): Promise<boolean> {
   if (!env.OTP_WEBHOOK_URL) return false
   try {
     const r = await fetch(env.OTP_WEBHOOK_URL, {

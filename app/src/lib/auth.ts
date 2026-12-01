@@ -1,8 +1,6 @@
-import type { Context, MiddlewareHandler } from 'hono'
-import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import type { AppEnv, Role, User } from '../types'
+import type { D1Database, Role, User } from '../types'
 
-const SESSION_COOKIE = 'ia_session'
+export const SESSION_COOKIE = 'ia_session'
 const SESSION_DAYS = 14
 const PBKDF2_ITERATIONS = 100_000
 
@@ -43,57 +41,59 @@ export async function createSession(db: D1Database, userId: number): Promise<str
   return token
 }
 
-export function setSessionCookie(c: Context, token: string) {
-  setCookie(c, SESSION_COOKIE, token, {
+/** Cookie attributes for the session cookie (httpOnly, Lax, 14 days). */
+export function sessionCookieOptions(url: string) {
+  return {
     httpOnly: true,
-    sameSite: 'Lax',
+    sameSite: 'lax' as const,
     path: '/',
-    secure: new URL(c.req.url).protocol === 'https:',
+    secure: url.startsWith('https:'),
     maxAge: SESSION_DAYS * 86400
-  })
+  }
 }
 
-export function clearSessionCookie(c: Context) {
-  deleteCookie(c, SESSION_COOKIE, { path: '/' })
+/** Session token from the cookie, or a Bearer token for API clients. */
+export function getSessionToken(req: Request): string | null {
+  const cookie = req.headers.get('cookie') ?? ''
+  const m = cookie.match(/(?:^|;\s*)ia_session=([^;]+)/)
+  if (m) return decodeURIComponent(m[1])
+  return req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || null
 }
 
-export async function destroySession(c: Context<AppEnv>) {
-  const token = getCookie(c, SESSION_COOKIE)
-  if (token) await c.env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run()
-  clearSessionCookie(c)
+export async function destroySession(db: D1Database, req: Request) {
+  const token = getSessionToken(req)
+  if (token) await db.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run()
 }
 
-export async function getUserFromRequest(c: Context<AppEnv>): Promise<User | null> {
-  const token = getCookie(c, SESSION_COOKIE) || c.req.header('authorization')?.replace(/^Bearer\s+/i, '')
+export async function getUserFromRequest(db: D1Database, req: Request): Promise<User | null> {
+  const token = getSessionToken(req)
   if (!token) return null
-  const row = await c.env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role, u.is_premium, u.telegram_id, u.active, u.created_at, u.last_login_at
-       FROM sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token = ? AND s.expires_at > datetime('now') AND u.active = 1`
-  )
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.role, u.is_premium, u.telegram_id, u.active, u.created_at, u.last_login_at,
+              u.phone, u.target_exam, u.state, u.city, u.qualification
+         FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token = ? AND s.expires_at > datetime('now') AND u.active = 1`
+    )
     .bind(token)
     .first<User>()
   return row ?? null
 }
 
-/** Attaches user if a valid session exists; never rejects. */
-export const attachUser: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const user = await getUserFromRequest(c)
-  if (user) c.set('user', user)
-  await next()
-}
-
-/** Requires an authenticated user with one of the given roles. */
-export function requireRole(...roles: Role[]): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    const user = c.get('user') ?? (await getUserFromRequest(c))
-    if (!user) return c.json({ error: 'Authentication required', code: 'unauthenticated' }, 401)
-    if (roles.length && !roles.includes(user.role)) {
-      return c.json({ error: 'You do not have permission to do that', code: 'forbidden' }, 403)
-    }
-    c.set('user', user)
-    await next()
-  }
+/** Fresh user row by id (used after profile updates and sign-up). */
+export async function getUserById(db: D1Database, id: number): Promise<User | null> {
+  return (
+    (await db
+      .prepare(
+        `SELECT id, email, name, role, is_premium, telegram_id, active, created_at, last_login_at,
+                phone, target_exam, state, city, qualification
+           FROM users WHERE id = ?`
+      )
+      .bind(id)
+      .first<User>()) ?? null
+  )
 }
 
 export const isStaff = (u: User) => u.role === 'admin' || u.role === 'creator'
+
+export const STAFF_ROLES: Role[] = ['admin', 'creator']

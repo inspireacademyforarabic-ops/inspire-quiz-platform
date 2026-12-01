@@ -1,26 +1,27 @@
 # INSPIRE Academy Quiz Platform
 
-Hono + Cloudflare Pages + D1. Creator/Admin dashboard and Student portal in one app.
+Next.js (App Router) + Cloudflare Workers + D1. Creator/Admin dashboard and Student portal in one app.
 
 ## Run locally
 ```
 npm install
 npm run db:migrate:local      # creates tables in the local D1 database
-npm run build
-npx wrangler pages dev dist --d1=webapp-production --local --port 3000
+npm run dev                   # Next.js dev server with the D1 binding from wrangler.jsonc
 ```
 Open http://localhost:3000. Demo data is created on the first request to an empty database.
 
-Full deployment steps (computer or phone-only): `docs/DEPLOY.md`.
+To run the production worker locally (Node.js 22+ for Wrangler): `npm run preview`, which builds with OpenNext and serves the worker.
+
+Deployment steps for the previous Cloudflare Pages setup are still in `docs/DEPLOY.md`; the current setup deploys the Next.js app as a Worker (see below).
 
 Demo accounts exist only on localhost (or when `DEMO_MODE=true`). On a live site set the `ADMIN_EMAIL` and `ADMIN_PASSWORD` secrets and the first admin is created from them. Demo accounts (password `Inspire@123`): `admin@inspire.academy` (creator/admin), `student1@inspire.academy` … `student5@inspire.academy`.
 Student 1–3 are in the "UGC NET Arabic 2026" batch, which is assigned the restricted practice quiz; students 4–5 cannot see it.
 
 ## Deploy
-Create a D1 database, put its id in `wrangler.jsonc`, run `npm run db:migrate:remote`, then `npm run deploy`.
+Next.js is bundled by `@opennextjs/cloudflare` and deployed as a Cloudflare Worker. Create a D1 database, put its id in `wrangler.jsonc`, run `npm run db:migrate:remote`, set the secrets below with `npx wrangler secret put NAME`, then `npm run deploy`.
 
 ## Needs your configuration
-- AI question generation: `wrangler pages secret put OPENAI_API_KEY` (optional `OPENAI_BASE_URL`, `OPENAI_MODEL`).
+- AI question generation: `npx wrangler secret put OPENAI_API_KEY` (optional `OPENAI_BASE_URL`, `OPENAI_MODEL`).
 - Telegram: `TELEGRAM_BOT_TOKEN` is only detected; the bot is not built yet.
 - Payments: disabled. Paid quizzes stay locked until a provider is wired and access is granted.
 - Change the demo password and delete demo users before real use.
@@ -43,4 +44,4 @@ Sign-up collects: name, mobile number, email, exam, state, city or district, qua
 See `docs/LOGS-KIT.md` (Sentry + structured logs, requestId/userId on every line, secrets redacted, the 5-minute test). Set `SENTRY_DSN` to turn it on.
 
 ## Server-side rules
-Role checks (`requireRole`) guard every `/api/staff/*` and `/api/student/*` route. `checkAccess` (status, dates, assignment, premium, payment, attempt limit) runs on start, answer and submit. Correct answers and explanations are never sent while an exam attempt is in progress; in practice mode they are returned only for questions already answered, and practice answers are final.
+Role checks guard every `/api/staff/*` and `/api/student/*` route (each route's role list lives next to its handler under `src/app/api`). `checkAccess` (status, dates, assignment, premium, payment, attempt limit) runs on start, answer and submit. Correct answers and explanations are never sent while an exam attempt is in progress; in practice mode they are returned only for questions already answered, and practice answers are final.

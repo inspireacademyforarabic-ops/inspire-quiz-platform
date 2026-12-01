@@ -10,7 +10,6 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      PROJECT: ${{ vars.PAGES_PROJECT || 'inspire-academy' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,12 +23,8 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Add the CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
       - name: Database
         run: node scripts/ci-setup.mjs
-      - name: Build
-        run: npm run build
       - name: Apply database migrations
         run: npx wrangler d1 migrations apply webapp-production --remote
-      - name: Create the Pages project (first time only)
-        run: npx wrangler pages project create "$PROJECT" --production-branch main || echo "Project already exists"
       - name: Settings and secrets
         env:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
@@ -43,9 +38,9 @@ jobs:
         run: |
           for NAME in ADMIN_EMAIL ADMIN_PASSWORD OPERATOR_NAME CONTACT_EMAIL OTP_WEBHOOK_URL OTP_WEBHOOK_TOKEN SENTRY_DSN OPENAI_API_KEY; do
             VALUE="${!NAME}"
-            if [ -n "$VALUE" ]; then printf '%s' "$VALUE" | npx wrangler pages secret put "$NAME" --project-name "$PROJECT" > /dev/null && echo "set $NAME"; fi
+            if [ -n "$VALUE" ]; then printf '%s' "$VALUE" | npx wrangler secret put "$NAME" > /dev/null && echo "set $NAME"; fi
           done
-      - name: Deploy
-        run: npx wrangler pages deploy dist --project-name "$PROJECT" --branch main
+      - name: Build and deploy the Next.js worker
+        run: npm run deploy
       - name: Address
-        run: echo "Your site is live at https://$PROJECT.pages.dev" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "The Worker URL is shown in the deploy output above." | tee -a "$GITHUB_STEP_SUMMARY"

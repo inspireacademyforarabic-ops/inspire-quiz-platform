@@ -1,4 +1,4 @@
-# Copy to .dev.vars for local runs. In production set these in Cloudflare (Pages → Settings → Variables and Secrets).
+# Copy to .dev.vars for local runs. In production set these with `npx wrangler secret put NAME`.
 SENTRY_DSN=
 # One-time codes: your email/SMS service endpoint (receives {to, channel, code, purpose, app}). Without it, codes are only returned on localhost or when DEMO_MODE=true.
 # OTP_WEBHOOK_URL=
