@@ -32,6 +32,41 @@ function modal(html, wide) {
 }
 const brand = '<div class="brand"><img class="logo" src="/static/logo-mark.webp" alt=""><b>INSPIRE Academy</b></div>'
 
+function setupPasswordToggles(root = document) {
+  root.querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.parentElement?.classList.contains('password-wrap')) return
+
+    const wrap = document.createElement('div')
+    wrap.className = 'password-wrap'
+    input.before(wrap)
+    wrap.append(input)
+
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'password-toggle'
+    button.setAttribute('aria-label', 'Show password')
+    button.setAttribute('title', 'Show password')
+    button.innerHTML = '<svg class="password-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-5.2 0-9.2 4.1-10.5 6.1a1.5 1.5 0 0 0 0 1.8C2.8 14.9 6.8 19 12 19s9.2-4.1 10.5-6.1a1.5 1.5 0 0 0 0-1.8C21.2 9.1 17.2 5 12 5Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Zm0-2A2.5 2.5 0 1 0 12 9.5a2.5 2.5 0 0 0 0 5Z"/></svg><svg class="password-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.3 2 2 3.3l3.2 3.2A12.5 12.5 0 0 0 1.5 11a1.5 1.5 0 0 0 0 1.8C2.8 14.9 6.8 19 12 19c1.8 0 3.5-.5 5-1.3l3.7 3.7 1.3-1.3L3.3 2ZM12 16.5c-4.5 0-7.8-3.4-9-5.1 1.1-1.6 3.5-4.3 6.7-5l1.7 1.7A4.5 4.5 0 0 0 14 12.6l1.8 1.8c-1.1 1.3-2.3 2.1-3.8 2.1Zm8.5-5.1c-.7 1-1.8 2.3-3.2 3.4l-1.7-1.7c.3-.8.5-1.7.4-2.6l-2.1-2.1c.5-.1 1-.2 1.6-.2 3.2 0 5.8 2.2 7.5 4.1a1.5 1.5 0 0 1 0 1.8c-.5.7-1.2 1.5-2.1 2.2l-1.4-1.4c.6-.5 1.1-1 1.5-1.5l-.5-2Z"/></svg>'
+    wrap.append(button)
+
+    button.addEventListener('click', () => {
+      const showing = input.type === 'text'
+      input.type = showing ? 'password' : 'text'
+      button.classList.toggle('showing', !showing)
+      button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password')
+      button.setAttribute('title', showing ? 'Show password' : 'Hide password')
+      input.focus()
+    })
+  })
+}
+
+setupPasswordToggles()
+new MutationObserver((mutations) => {
+  mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {
+    if (node.nodeType === 1) setupPasswordToggles(node)
+  }))
+}).observe(document.documentElement, { childList: true, subtree: true })
+
 /* ---------- auth ---------- */
 let otpS = null
 let OPTS = null
@@ -226,7 +261,8 @@ function importQ(done) {
   <div class="row"><select id="if"><option value="text">Text</option><option value="csv">CSV</option></select><button class="btn alt" id="ip">Parse for review</button><span class="grow"></span><input id="ai" placeholder="AI topic, e.g. Mu'allaqat"><button class="ghost" id="ig">Generate with AI</button></div><div id="rv"></div>`, 1)
   let drafts = []
   const show = () => { $('#rv', m).innerHTML = drafts.length ? `<h3>Review ${drafts.length} question(s)</h3><div class="pick">${drafts.map((d, i) => `<div class="rv"><label class="chk"><input type="checkbox" data-k="${i}" checked> <input data-t="${i}" value="${esc(d.text)}"></label><small>${d.type} · ${(d.options || []).map((o, j) => (JSON.stringify(d.correct).includes(String(j)) && d.type !== 'short_answer' ? '✔ ' : '') + esc(o)).join(' | ') || esc(d.correct.join(', '))}</small></div>`).join('')}</div><button class="btn" id="sv">Save selected to bank</button>` : ''
-    const s = $('#sv', m); if (s) s.onclick = async () => { const keep = drafts.map((d, i) => ({ ...d, text: $(`[data-t="${i}"]`, m).value })).filter((_, i) => $(`[data-k="${i}"]`, m).checked); try { await api('staff/questions', { questions: keep }); m.remove(); toast(keep.length + ' questions added'); done() } catch (x) { fail(x) } } }
+    const s = $('#sv', m); if (s) s.onclick = async () => { const keep = drafts.map((d, i) => ({ ...d, text: $(`[data-t="${i}"]`, m).value })).filter((_, i) => $(`[data-k="${i}"]`, m).checked); try { await api('staff/questions', { questions: keep }); m.remove(); toast(keep.length + ' questions added'); done() } catch (x) { fail(x) } }
+  }
   $('#ip', m).onclick = async () => { try { const r = await api('staff/import', { text: $('#it', m).value, format: $('#if', m).value }); drafts = r.questions; if (!drafts.length) toast('No questions recognised. Check the format.', 1); show() } catch (x) { fail(x) } }
   $('#ig', m).onclick = async () => { try { drafts = (await api('staff/ai', { topic: $('#ai', m).value, count: 5 })).questions; show() } catch (x) { fail(x) } }
 }
