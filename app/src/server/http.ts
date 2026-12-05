@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { getCloudflareEnv } from './env'
 import * as Sentry from '@sentry/cloudflare'
 import { wrapRequestHandler } from '@sentry/cloudflare'
 import type { Bindings, D1Database, Role, User } from '../types'
@@ -58,8 +59,13 @@ export function createRoutes(routes: Route[]) {
     let user: User | null = null
     let userId: number | undefined
 
-    const { env, ctx: cfCtx } = await getCloudflareContext({ async: true })
-    const bindings = env as unknown as Bindings
+    let cfCtx: unknown
+    try {
+      cfCtx = (await getCloudflareContext({ async: true })).ctx
+    } catch {
+      cfCtx = undefined
+    }
+    const bindings = await getCloudflareEnv()
     const db = bindings.DB
     const options = sentryOptions(bindings.SENTRY_DSN)
 
