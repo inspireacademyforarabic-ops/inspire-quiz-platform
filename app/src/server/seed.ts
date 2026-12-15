@@ -22,7 +22,6 @@ export async function seed(db: D1Database, env: Bindings, host: string) {
     } else log.error('no users yet: set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) so the first admin can sign in')
     return
   }
-  seeded = true
   const salt = randomToken(16)
   const hash = await hashPassword('Inspire@123', salt) // demo password for every demo account
   const names = ['Academy Admin', 'Aisha Rahman', 'Bilal Khan', 'Fatima Noor', 'Hamza Ali', 'Maryam Siddiqui']
@@ -62,5 +61,6 @@ export async function seed(db: D1Database, env: Bindings, host: string) {
     S.push(db.prepare("INSERT INTO activity_log (actor_id,type,message,created_at) VALUES (?,'attempt_submitted',?,?)").bind(2 + (i % 5), `${names[1 + (i % 5)]} scored ${pct}% on “Pre-Islamic Poetry Basics”`, when))
   }
   await db.batch(S)
+  seeded = true
   log.info('demo data seeded', { users: names.length, quizzes: 3, questions: Q.length })
 }

@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Bindings, D1Database, D1PreparedStatement, D1Result } from '../types'
@@ -14,8 +13,6 @@ type SqliteDatabase = {
   prepare(sql: string): SqliteStatement
 }
 
-const require = createRequire(import.meta.url)
-
 function coerce(value: unknown) {
   if (value === undefined) return null
   if (typeof value === 'boolean') return value ? 1 : 0
@@ -27,8 +24,9 @@ class Stmt implements D1PreparedStatement {
   private params: unknown[] = []
   constructor(private db: SqliteDatabase, private sql: string) {}
   bind(...params: unknown[]) {
-    this.params = params.map(coerce)
-    return this
+    const next = new Stmt(this.db, this.sql)
+    next.params = params.map(coerce)
+    return next
   }
   private statement() {
     return this.db.prepare(this.sql)
@@ -76,17 +74,21 @@ class NodeD1 implements D1Database {
 }
 
 function migrationDir() {
-  const here = decodeURIComponent(new URL('.', import.meta.url).pathname)
   const candidates = [
     join(process.cwd(), 'migrations'),
     join(process.cwd(), 'app', 'migrations'),
-    join(here, '../../migrations'),
   ]
   return candidates.find((dir) => existsSync(dir))
 }
 
 function openDatabase() {
-  const { DatabaseSync } = require('node:sqlite') as { DatabaseSync: new (path: string) => SqliteDatabase }
+  // Do not require("node:sqlite") literally. Turbopack rewrites that into an
+  // external Node cannot load ("Unsupported external type Url").
+  const builtin = (process as NodeJS.Process & {
+    getBuiltinModule?: (id: string) => { DatabaseSync: new (path: string) => SqliteDatabase }
+  }).getBuiltinModule
+  if (typeof builtin !== 'function') throw new Error('This Node version cannot open the SQLite database')
+  const { DatabaseSync } = builtin.call(process, 'node:' + 'sqlite')
   const file = process.env.DATABASE_PATH || (process.env.VERCEL ? '/tmp/inspire-academy.sqlite' : join(process.cwd(), 'data', 'inspire-academy.sqlite'))
   mkdirSync(dirname(file), { recursive: true })
   const db = new DatabaseSync(file)
