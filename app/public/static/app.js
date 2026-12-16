@@ -107,7 +107,7 @@ function login(mode) {
         if (ot) me = (await api('auth/otp/login', { identifier: otpS.idv, code: f.get('code') })).user
         else { await api('auth/otp/reset', { identifier: otpS.idv, code: f.get('code'), password: f.get('np') }); otpS = null; toast('Password updated. Sign in with your new password.'); login('in'); return }
       } else me = (await api('auth/login', { identifier: f.get('email'), password: f.get('password') })).user
-      otpS = null; location.hash = me.role === 'student' ? '#/' : '#/overview'; route()
+      otpS = null; if (me.role !== 'student') { try { localStorage.setItem('ia_quiz_mobile_v1u', JSON.stringify({ r: 'c', id: 1 })) } catch (e) {} location.replace('/studio/creator.html'); return } location.hash = '#/'; route()
     } catch (x) { $('#le').textContent = x.message; b.disabled = false; b.textContent = label }
   }
 }
@@ -146,7 +146,7 @@ async function resetClick(e) {
   } catch (x) { fail(x) }
 }
 async function logout() { await api('auth/logout', {}).catch(() => {}); me = null; location.hash = ''; login() }
-async function boot() { if (location.hash.startsWith('#/reset/')) return resetPage(location.hash.slice(8)); try { me = (await api('auth/me')).user } catch { me = null } me ? route() : login() }
+async function boot() { if (location.hash.startsWith('#/reset/')) return resetPage(location.hash.slice(8)); try { me = (await api('auth/me')).user } catch { me = null } if (!me) return login(); if (me.role !== 'student') { try { localStorage.setItem('ia_quiz_mobile_v1u', JSON.stringify({ r: 'c', id: 1 })) } catch (e) {} location.replace('/studio/creator.html'); return } route() }
 addEventListener('hashchange', () => me && route())
 function route() {
   clearInterval(timer)
